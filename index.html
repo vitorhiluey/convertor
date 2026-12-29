@@ -811,6 +811,41 @@
           const existing = document.querySelector('script[src="' + url + '"]');
           if (existing) {
             if (window.FFmpeg) return resolve();
+            existing.addEventListener("load", () => resolve(), { once: true });
+            existing.addEventListener("error", () => reject(new Error("Falha ao carregar " + url)), { once: true });
+            return;
+          }
+          const script = document.createElement("script");
+          script.src = url;
+          script.async = true;
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error("Falha ao carregar " + url));
+          document.head.appendChild(script);
+        });
+      }
+
+      async function ensureFFmpegScript() {
+        if (window.FFmpeg && typeof window.FFmpeg.createFFmpeg === "function") {
+          return window.FFmpeg;
+        }
+        let lastError = null;
+        for (const url of SCRIPT_CDNS) {
+          try {
+            setStatus("loading", "Carregando biblioteca FFmpeg...", "Tentando " + new URL(url).hostname, 3);
+            await loadScript(url);
+            if (window.FFmpeg && typeof window.FFmpeg.createFFmpeg === "function") {
+              return window.FFmpeg;
+            }
+          } catch (err) {
+            lastError = err;
+          }
+        }
+        throw new Error(
+          "Não foi possível carregar o FFmpeg.wasm nos CDNs. Detalhe: " +
+          (lastError ? lastError.message : "erro desconhecido")
+        );
+      }
+
       function parseTimeToSeconds(timeStr) {
         const parts = timeStr.split(":");
         if (parts.length !== 3) return 0;
