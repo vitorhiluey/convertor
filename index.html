@@ -114,8 +114,8 @@
     </div>
   </section>
 
-  <p class="notice"><b>Sobre desempenho:</b> o conversor usa FFmpeg em WebAssembly de uma thread (sem SharedArrayBuffer) e processa o vídeo no aparelho. Primeiro tenta copiar os fluxos sem recodificar (rápido e sem perda); se isso não funcionar, converte para H.264 + AAC. Navegadores ainda precisam de memória para processar o arquivo: nenhum HTML consegue ignorar o limite físico de RAM. Vídeos muito grandes podem exceder o limite do Safari/iPhone.</p>
-  <p class="footer">Conversão local · É necessária conexão à internet na primeira abertura para carregar o motor FFmpeg.</p>
+  <p class="notice"><b>Sobre desempenho:</b> o conversor usa FFmpeg em WebAssembly de uma thread (não exige SharedArrayBuffer) e processa o vídeo no aparelho. Primeiro tenta copiar os fluxos sem recodificar (rápido e sem perda); se isso não funcionar, converte para H.264 + AAC. Navegadores ainda precisam de memória para processar o arquivo: nenhum HTML consegue ignorar o limite físico de RAM. Vídeos muito grandes podem exceder o limite do Safari/iPhone.</p>
+  <p class="footer">Conversão local · É necessária internet na primeira conversão para baixar o motor FFmpeg (cerca de 32 MB).</p>
 </main>
 <script>
 (() => {
@@ -129,9 +129,12 @@
   };
   let selectedFile = null;
   let ffmpeg = null;
-  let workerURL = null;
   const coreBase = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
-  const wrapperWorker = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/worker.js';
+  const ffmpegBase = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/umd';
+  // No build UMD 0.12.15, o worker é o chunk 814.ffmpeg.js. Ele precisa ser
+  // fornecido como worker local/blob; carregar o worker ESM dentro de um blob
+  // quebrava os imports relativos e misturava builds ESM e UMD.
+  const workerChunk = '814.ffmpeg.js';
   let isBusy = false;
   let cancelRequested = false;
   let outputBlob = null;
@@ -243,32 +246,67 @@
 
   async function loadEngine() {
     if (ffmpeg && ffmpeg.loaded) return;
-    if (!window.FFmpegWASM) throw new Error('A biblioteca FFmpeg não carregou. Verifique a internet e recarregue.');
-    if (!window.WebAssembly) throw new Error('Este navegador não suporta WebAssembly. Atualize o Safari ou Chrome.');
-    setPhase('Carregando motor compatível','Sem SharedArrayBuffer');
-    setMessage('Baixando o motor de uma thread, compatível sem SharedArrayBuffer…');
+    if (!window.FFmpegWASM || typeof window.FFmpegWASM.FFmpeg !== 'function') {
+      throw new Error('A biblioteca principal do FFmpeg não carregou. Confira a conexão e recarregue a página.');
+    }
+    if (!window.WebAssembly) throw new Error('Este navegador não oferece suporte a WebAssembly.');
+
+    setPhase('Carregando motor de uma thread','Sem SharedArrayBuffer');
+    setMessage('Baixando os componentes do conversor. Na primeira vez, o download é maior…');
     ffmpeg = new window.FFmpegWASM.FFmpeg();
-    bindLogs();
-    ffmpeg.on('progress', ({progress}) => { if (durationSeconds > 0) updateProgress(progress); });
-    // Worker de módulo originado no próprio documento, importando a implementação oficial.
-    workerURL = URL.createObjectURL(new Blob([`import "${wrapperWorker}";`],{type:'text/javascript'}));
-    const fetchAsset = async (name, mime) => {
-      const response = await fetch(`${coreBase}/${name}`, {mode:'cors'});
-      if (!response.ok) throw new Error(`Falha ao baixar ${name}: HTTP ${response.status}`);
-      return URL.createObjectURL(new Blob([await response.arrayBuffer()],{type:mime}));
+
+    let workerURL = null, coreURL = null, wasmURL = null;
+    const fetchAsBlobURL = async (url, mime) => {
+      const response = await fetch(url, { mode: 'cors', cache: 'force-cache' });
+      if (!response.ok) throw new Error(`Não foi possível baixar ${url.split('/').pop()} (HTTP ${response.status}).`);
+      const bytes = await response.arrayBuffer();
+      if (!bytes.byteLength) throw new Error(`O arquivo ${url.split('/').pop()} veio vazio.`);
+      return URL.createObjectURL(new Blob([bytes], { type: mime }));
     };
-    let coreURL, wasmURL;
+
     try {
-      [coreURL, wasmURL] = await Promise.all([fetchAsset('ffmpeg-core.js','text/javascript'),fetchAsset('ffmpeg-core.wasm','application/wasm')]);
-      await ffmpeg.load({classWorkerURL:workerURL,coreURL,wasmURL});
-    } catch(e) {
-      ffmpeg.terminate(); ffmpeg = null;
-      throw new Error('Não foi possível iniciar o motor sem SharedArrayBuffer. Use Safari atualizado e abra o HTML por HTTPS, não pela prévia de arquivos. Detalhe: '+e.message);
+      // UMD 0.12.15 exige o seu chunk de worker próprio; não usar worker ESM aqui.
+      [workerURL, coreURL, wasmURL] = await Promise.all([
+        fetchAsBlobURL(`${ffmpegBase}/${workerChunk}`, 'text/javascript'),
+        fetchAsBlobURL(`${coreBase}/ffmpeg-core.js`, 'text/javascript'),
+        fetchAsBlobURL(`${coreBase}/ffmpeg-core.wasm`, 'application/wasm')
+      ]);
+
+      ffmpeg.on('log', ({ message }) => {
+        if (typeof message !== 'string') return;
+        probeLogs += message + '\n';
+        const duration = message.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+        if (duration && !durationSeconds) durationSeconds = (+duration[1])*3600 + (+duration[2])*60 + (+duration[3]);
+        const time = message.match(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/);
+        if (time && durationSeconds > 0) {
+          const current = (+time[1])*3600 + (+time[2])*60 + (+time[3]);
+          updateProgress(current / durationSeconds);
+        }
+      });
+      ffmpeg.on('progress', ({ progress }) => {
+        if (Number.isFinite(progress) && durationSeconds > 0) updateProgress(progress);
+      });
+
+      await ffmpeg.load({
+        classWorkerURL: workerURL,
+        coreURL,
+        wasmURL
+      });
+    } catch (error) {
+      try { ffmpeg.terminate(); } catch (_) {}
+      ffmpeg = null;
+      let detail;
+      if (error instanceof Error) detail = `${error.name}: ${error.message}`;
+      else if (typeof error === 'string') detail = error;
+      else {
+        try { detail = JSON.stringify(error); } catch (_) { detail = String(error); }
+      }
+      throw new Error(`Falha ao carregar o FFmpeg de uma thread. Detalhe técnico: ${detail || 'erro sem mensagem'}`);
     } finally {
-      if(coreURL) URL.revokeObjectURL(coreURL);
-      if(wasmURL) URL.revokeObjectURL(wasmURL);
-      if(workerURL) URL.revokeObjectURL(workerURL);
-      workerURL=null;
+      // O worker já está criado após load(); pode liberar os blobs temporários.
+      if (workerURL) URL.revokeObjectURL(workerURL);
+      if (coreURL) URL.revokeObjectURL(coreURL);
+      if (wasmURL) URL.revokeObjectURL(wasmURL);
     }
   }
 
@@ -280,22 +318,6 @@
       default: return null;
     }
   }
-  function bindLogs() {
-    let durationFound = false;
-    ffmpeg.on('log', ({ message }) => {
-      probeLogs += message + '\n';
-      if (!durationFound) {
-        const match = message.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
-        if (match) { durationSeconds = (+match[1])*3600 + (+match[2])*60 + (+match[3]); durationFound = true; }
-      }
-      // Se o evento progress não trouxer razão, usa o tempo de saída reportado pelo FFmpeg.
-      const time = message.match(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/);
-      if (time && durationSeconds > 0) {
-        const current = (+time[1])*3600 + (+time[2])*60 + (+time[3]);
-        updateProgress(current / durationSeconds);
-      }
-    });
-  }
 
   async function runRemux() {
     await safeUnlink('saida.mp4');
@@ -303,7 +325,7 @@
     setPhase(modeLabel,'Tentativa sem perda');
     resetProgress();
     const code = await ffmpeg.exec(['-hide_banner','-i','entrada.avi','-map','0:v:0','-map','0:a?','-map_metadata','0','-c','copy','-movflags','+faststart','saida.mp4']);
-    if(code !== 0) throw new Error('Remux incompatível: '+code);
+    if(code !== 0) throw new Error('Remux incompatível (código '+code+').');
     const check = await ffmpeg.readFile('saida.mp4');
     if (!check || !check.length) throw new Error('O arquivo MP4 não foi criado.');
     return check;
@@ -317,7 +339,7 @@
     const filter = getFilter();
     if (filter) args.push('-vf',filter);
     args.push('-c:v','libx264','-preset','ultrafast','-crf',els.quality.value,'-pix_fmt','yuv420p','-threads','1','-c:a','aac','-b:a','192k','-movflags','+faststart','-max_muxing_queue_size','1024','saida.mp4');
-    const code = await ffmpeg.exec(args); if(code !== 0) throw new Error('FFmpeg retornou código '+code);
+    const code = await ffmpeg.exec(args); if(code !== 0) throw new Error('FFmpeg retornou código '+code+'. Confira se o AVI contém uma faixa de vídeo válida.');
     const check = await ffmpeg.readFile('saida.mp4');
     if (!check || !check.length) throw new Error('O FFmpeg terminou sem produzir um arquivo MP4.');
     return check;
@@ -335,7 +357,7 @@
     try {
       await loadEngine();
       if (cancelRequested) throw new Error('Conversão cancelada.');
-      bindLogs();
+      probeLogs = '';
       setPhase('Preparando arquivo','Lendo AVI');
       setMessage('Preparando o vídeo para conversão…');
       const bytes = new Uint8Array(await selectedFile.arrayBuffer());
