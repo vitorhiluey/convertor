@@ -673,6 +673,8 @@
       let currentObjectUrl = null;
       let isConverting = false;
       let wakeLock = null;
+      let totalDurationSec = 0;
+      let conversionStartTime = 0;
 
       /* CDNs com fallback automático para script e core single-thread */
       const SCRIPT_CDNS = [
@@ -781,39 +783,41 @@
           const existing = document.querySelector('script[src="' + url + '"]');
           if (existing) {
             if (window.FFmpeg) return resolve();
-            existing.addEventListener("load", () => resolve());
-            existing.addEventListener("error", () => reject(new Error("Falha ao carregar script: " + url)));
-            return;
-          }
-          const script = document.createElement("script");
-          script.src = url;
-          script.async = true;
-          script.crossOrigin = "anonymous";
-          script.onload = () => resolve();
-          script.onerror = () => {
-            script.remove();
-            reject(new Error("Não foi possível carregar: " + url));
-          };
-          document.head.appendChild(script);
-        });
+      function parseTimeToSeconds(timeStr) {
+        const parts = timeStr.split(":");
+        if (parts.length !== 3) return 0;
+        const h = parseFloat(parts[0]) || 0;
+        const m = parseFloat(parts[1]) || 0;
+        const s = parseFloat(parts[2]) || 0;
+        return h * 3600 + m * 60 + s;
       }
 
-      async function ensureFFmpegScript() {
-        if (window.FFmpeg && window.FFmpeg.createFFmpeg) return;
+      function formatSeconds(sec) {
+        const total = Math.max(0, Math.floor(sec));
+        const m = Math.floor(total / 60);
+        const s = total % 60;
+        return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+      }
 
-        let lastError = null;
-        for (const url of SCRIPT_CDNS) {
-          try {
-            setStatus("loading", "Carregando biblioteca FFmpeg...", "Tentando: " + new URL(url).hostname);
-            await loadScript(url);
-            if (window.FFmpeg && window.FFmpeg.createFFmpeg) return;
-          } catch (err) {
-            lastError = err;
-          }
-        }
-        throw new Error(
-          "Impossível encontrar FFmpeg em nenhum CDN. Verifique sua conexão. Detalhe: " +
-          (lastError ? lastError.message : "window.FFmpeg indefinido")
+      function estimateRemainingLabel(pct) {
+        if (!conversionStartTime || pct <= 16 || pct >= 100) return "";
+        const elapsedSec = (performance.now() - conversionStartTime) / 1000;
+        const effectiveProgress = Math.max(1, pct - 15);
+        const totalEstimatedSec = (elapsedSec / effectiveProgress) * 85;
+        const remainingSec = Math.max(0, Math.round(totalEstimatedSec - elapsedSec));
+        if (remainingSec < 1) return " • Quase pronto";
+        return " • Restam ~" + formatSeconds(remainingSec);
+      }
+
+      function updateConversionProgress(pct, timeInfo) {
+        const clampedPct = Math.max(15, Math.min(99, Math.round(pct)));
+        const etaText = estimateRemainingLabel(clampedPct);
+        const baseDetail = timeInfo ? timeInfo + " (" + clampedPct + "%)" : "Progresso: " + clampedPct + "%";
+        setStatus(
+          "loading",
+          "Convertendo vídeo...",
+          baseDetail + etaText,
+          clampedPct
         );
       }
 
@@ -828,15 +832,32 @@
         let lastError = null;
         for (const corePath of CORE_CDNS) {
           try {
-            setStatus("loading", "Iniciando motor WebAssembly...", "Baixando core de " + new URL(corePath).hostname);
+            setStatus("loading", "Iniciando motor WebAssembly...", "Baixando core de " + new URL(corePath).hostname, 8);
             const instance = createFFmpeg({
               corePath: corePath,
               mainName: "main",
               log: false,
+              logger: ({ message }) => {
+                if (!message || !isConverting) return;
+
+                const durMatch = message.match(/Duration:\s*(\d+:\d+:\d+(?:\.\d+)?)/);
+                if (durMatch) {
+                  totalDurationSec = parseTimeToSeconds(durMatch[1]);
+                }
+
+                const timeMatch = message.match(/time=(\d+:\d+:\d+(?:\.\d+)?)/);
+                if (timeMatch && totalDurationSec > 0) {
+                  const currentSec = parseTimeToSeconds(timeMatch[1]);
+                  const pct = (currentSec / totalDurationSec) * 100;
+                  updateConversionProgress(
+                    pct,
+                    "Tempo: " + formatSeconds(currentSec) + " / " + formatSeconds(totalDurationSec)
+                  );
+                }
+              },
               progress: ({ ratio }) => {
-                if (typeof ratio === "number" && !Number.isNaN(ratio)) {
-                  const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
-                  setStatus("loading", "Convertendo vídeo...", "Progresso: " + pct + "%", pct);
+                if (typeof ratio === "number" && !Number.isNaN(ratio) && ratio > 0) {
+                  updateConversionProgress(ratio * 100, "");
                 }
               }
             });
@@ -904,6 +925,7 @@
         isConverting = true;
         convertBtn.disabled = true;
         clearFileBtn.disabled = true;
+        totalDurationSec = 0;
         revokePreviousUrl();
         await requestWakeLock();
 
@@ -920,12 +942,12 @@
           /* 2. Lê o vídeo via arrayBuffer + Uint8Array e libera referências */
           setStatus("loading", "Lendo vídeo na memória...", selectedFile.name, 5);
           let arrayBuf = await selectedFile.arrayBuffer();
+          setStatus("loading", "Preparando vídeo para conversão...", "Gravando no sistema virtual...", 12);
           let fileData = new Uint8Array(arrayBuf);
           ff.FS("writeFile", inputName, fileData);
           fileData = null;
           arrayBuf = null;
-
-          /* 3. Monta argumentos de ultra economia de RAM */
+          setStatus("loading", "Iniciando conversão...", "Analisando o arquivo de vídeo...", 15);
           const crf = crfSelect.value || "18";
           const aspect = aspectSelect.value || "original";
           const args = ["-i", inputName];
@@ -941,7 +963,10 @@
             "-preset", "ultrafast",
             "-tune", "fastdecode",
             "-crf", crf,
-            "-x264-params", "rc-lookahead=0:sync-lookahead=0:ref=1:bframes=0",
+            "-g", "60",
+            "-keyint_min", "60",
+            "-sc_threshold", "0",
+            "-x264-params", "rc-lookahead=0:sync-lookahead=0:ref=1:bframes=0:aq-mode=0",
             "-pix_fmt", "yuv420p",
             "-threads", "1",
             "-max_muxing_queue_size", "512",
@@ -951,7 +976,8 @@
             outputName
           );
 
-          setStatus("loading", "Convertendo vídeo...", "Mantenha esta aba aberta se possível.", 10);
+          conversionStartTime = performance.now();
+          setStatus("loading", "Convertendo vídeo...", "Processando quadros... Calculando previsão.", 16);
           await ff.run.apply(ff, args);
 
           /* 4. Limpa entrada antes de ler a saída */
