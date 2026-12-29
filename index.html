@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -174,6 +175,7 @@
       height: 100%;
       opacity: 0;
       cursor: pointer;
+      z-index: 2;
     }
 
     .upload-icon {
@@ -381,7 +383,7 @@
 
     .progress-track {
       width: 100%;
-      height: 10px;
+      height: 12px;
       margin-top: 10px;
       background: var(--accent-soft);
       border-radius: 999px;
@@ -396,9 +398,26 @@
     .progress-bar {
       width: 0%;
       height: 100%;
-      background: var(--accent-gradient);
+      background: linear-gradient(90deg, #ec4899, #f472b6, #db2777);
+      background-size: 200% 100%;
       border-radius: 999px;
       transition: width 0.25s ease;
+      animation: shimmer 1.6s linear infinite;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
     }
 
     /* Área de Download */
@@ -497,7 +516,7 @@
     </header>
 
     <!-- Área de Upload -->
-    <label class="drop-zone" id="dropZone">
+    <div class="drop-zone" id="dropZone">
       <input
         type="file"
         id="fileInput"
@@ -510,15 +529,14 @@
       </svg>
       <span class="drop-title">Toque aqui ou arraste seu vídeo</span>
       <span class="drop-subtitle">Suporta .AVI, .AV1, .MP4, .MKV e .WebM</span>
-    </label>
+    </div>
 
     <!-- Cartão do Arquivo Selecionado -->
     <div class="file-card" id="fileCard">
       <div class="file-icon-box" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <polygon points="10 12 15 15 10 18 10 12" fill="currentColor"></polygon>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="23 7 16 12 23 17 23 7"></polygon>
+          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
         </svg>
       </div>
       <div class="file-info">
@@ -584,6 +602,10 @@
       <div class="progress-track" id="progressTrack">
         <div class="progress-bar" id="progressBar"></div>
       </div>
+      <div class="progress-meta" id="progressMeta" style="display: none;">
+        <span id="progressLabel">Aguardando...</span>
+        <span id="progressPercent">0%</span>
+      </div>
     </section>
 
     <!-- Resultado e Download -->
@@ -635,6 +657,9 @@
       const statusDetail = document.getElementById("statusDetail");
       const progressTrack = document.getElementById("progressTrack");
       const progressBar = document.getElementById("progressBar");
+      const progressMeta = document.getElementById("progressMeta");
+      const progressLabel = document.getElementById("progressLabel");
+      const progressPercentEl = document.getElementById("progressPercent");
 
       const downloadArea = document.getElementById("downloadArea");
       const downloadLink = document.getElementById("downloadLink");
@@ -647,6 +672,7 @@
       let ffmpeg = null;
       let currentObjectUrl = null;
       let isConverting = false;
+      let wakeLock = null;
 
       /* CDNs com fallback automático para script e core single-thread */
       const SCRIPT_CDNS = [
@@ -690,13 +716,42 @@
         }
 
         if (typeof progressPercent === "number") {
+          const pct = Math.max(0, Math.min(100, Math.round(progressPercent)));
           progressTrack.classList.add("active");
-          progressBar.style.width = Math.max(0, Math.min(100, progressPercent)) + "%";
+          progressBar.style.width = pct + "%";
+          progressMeta.style.display = "flex";
+          progressLabel.textContent = pct >= 100 ? "Finalizando..." : "Processando...";
+          progressPercentEl.textContent = pct + "%";
         } else {
           progressTrack.classList.remove("active");
           progressBar.style.width = "0%";
+          progressMeta.style.display = "none";
         }
       }
+
+      /* Wake Lock: evita que a tela apague durante a conversão */
+      async function requestWakeLock() {
+        try {
+          if ("wakeLock" in navigator) {
+            wakeLock = await navigator.wakeLock.request("screen");
+          }
+        } catch (err) {
+          wakeLock = null;
+        }
+      }
+
+      function releaseWakeLock() {
+        if (wakeLock) {
+          wakeLock.release().catch(() => {});
+          wakeLock = null;
+        }
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (isConverting && document.visibilityState === "visible") {
+          requestWakeLock();
+        }
+      });
 
       function revokePreviousUrl() {
         if (currentObjectUrl) {
@@ -804,29 +859,11 @@
          ========================================================= */
       fileInput.addEventListener("change", (e) => {
         const file = e.target.files && e.target.files[0];
-        if (file) handleSelectedFile(file);
-      });
-
-      ["dragenter", "dragover"].forEach((eventName) => {
-        dropZone.addEventListener(eventName, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dropZone.classList.add("dragover");
-        });
-      });
-
-      ["dragleave", "drop"].forEach((eventName) => {
-        dropZone.addEventListener(eventName, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dropZone.classList.remove("dragover");
-        });
-      });
-
-      dropZone.addEventListener("drop", (e) => {
-        const dt = e.dataTransfer;
-        const file = dt && dt.files && dt.files[0];
-        if (file) handleSelectedFile(file);
+        if (file) {
+          handleSelectedFile(file);
+        } else {
+          setStatus("info", "Nenhum arquivo selecionado", "Tente escolher o vídeo novamente pelo app Arquivos ou Galeria.");
+        }
       });
 
       clearFileBtn.addEventListener("click", () => {
@@ -839,8 +876,27 @@
         statusBox.className = "status-box";
       });
 
+      ["dragenter", "dragover"].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.add("dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove("dragover");
+        });
+      });
+
+      dropZone.addEventListener("drop", (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) handleSelectedFile(file);
+      });
+
       /* =========================================================
-         CONVERSÃO PRINCIPAL (BLOCO ÚNICO TRY / CATCH / FINALLY)
+         CONVERSÃO (BLOCO ÚNICO TRY / CATCH / FINALLY)
          ========================================================= */
       convertBtn.addEventListener("click", async () => {
         if (!selectedFile || isConverting) return;
@@ -848,85 +904,66 @@
         isConverting = true;
         convertBtn.disabled = true;
         clearFileBtn.disabled = true;
-        crfSelect.disabled = true;
-        aspectSelect.disabled = true;
         revokePreviousUrl();
+        await requestWakeLock();
 
-        const crf = crfSelect.value || "18";
-        const aspect = aspectSelect.value || "original";
-        const originalName = selectedFile.name || "video.avi";
-        const extMatch = originalName.match(/\.([a-zA-Z0-9]+)$/);
-        const inputExt = extMatch ? extMatch[1].toLowerCase() : "avi";
-        const baseName = originalName.replace(/\.[^/.]+$/, "") || "video";
-
-        const inputName = "input." + inputExt;
+        const extMatch = selectedFile.name.match(/\.[^.]+$/);
+        const inputExt = extMatch ? extMatch[0].toLowerCase() : ".avi";
+        const inputName = "input" + inputExt;
         const outputName = "output.mp4";
-        let ff = null;
+        const baseName = selectedFile.name.replace(/\.[^.]+$/, "");
 
         try {
-          // 1. Carregar o motor FFmpeg ANTES de ler o vídeo na memória RAM
-          ff = await loadFFmpegInstance();
+          /* 1. Carrega o FFmpeg ANTES de ler o vídeo na memória */
+          const ff = await loadFFmpegInstance();
 
-          // 2. Ler o vídeo com arrayBuffer() + Uint8Array() e liberar referências imediatamente
-          setStatus("loading", "Lendo arquivo na memória...", originalName);
-          let arrayBuffer = await selectedFile.arrayBuffer();
-          let fileData = new Uint8Array(arrayBuffer);
+          /* 2. Lê o vídeo via arrayBuffer + Uint8Array e libera referências */
+          setStatus("loading", "Lendo vídeo na memória...", selectedFile.name, 5);
+          let arrayBuf = await selectedFile.arrayBuffer();
+          let fileData = new Uint8Array(arrayBuf);
           ff.FS("writeFile", inputName, fileData);
-          arrayBuffer = null;
           fileData = null;
+          arrayBuf = null;
 
-          // 3. Montar filtro de proporção
+          /* 3. Monta argumentos de ultra economia de RAM */
+          const crf = crfSelect.value || "18";
+          const aspect = aspectSelect.value || "original";
           const args = ["-i", inputName];
+
           if (aspect === "stretch43") {
             args.push("-vf", "scale=trunc(ih*4/3/2)*2:trunc(ih/2)*2,setsar=1");
           } else if (aspect === "pad43") {
-            args.push(
-              "-vf",
-              "scale=if(gt(a\\,4/3)\\,iw\\,trunc(ih*4/3/2)*2):if(gt(a\\,4/3)\\,trunc(iw*3/4/2)*2\\,ih):force_original_aspect_ratio=decrease,pad=if(gt(a\\,4/3)\\,iw\\,trunc(ih*4/3/2)*2):if(gt(a\\,4/3)\\,trunc(iw*3/4/2)*2\\,ih):(ow-iw)/2:(oh-ih)/2:black,setsar=1"
-            );
+            args.push("-vf", "scale=trunc(ih*4/3/2)*2:trunc(ih/2)*2:force_original_aspect_ratio=decrease,pad=trunc(ih*4/3/2)*2:trunc(ih/2)*2:(ow-iw)/2:(oh-ih)/2,setsar=1");
           }
 
-          // 4. Parâmetros de compatibilidade iOS/Android e ultra economia de RAM
           args.push(
             "-c:v", "libx264",
-            "-crf", crf,
             "-preset", "ultrafast",
             "-tune", "fastdecode",
+            "-crf", crf,
             "-x264-params", "rc-lookahead=0:sync-lookahead=0:ref=1:bframes=0",
+            "-pix_fmt", "yuv420p",
             "-threads", "1",
             "-max_muxing_queue_size", "512",
-            "-pix_fmt", "yuv420p",
             "-c:a", "aac",
             "-b:a", "128k",
             "-movflags", "+faststart",
-            "-y",
             outputName
           );
 
-          setStatus("loading", "Convertendo vídeo...", "Progresso: 0%", 0);
-          await ff.run(...args);
+          setStatus("loading", "Convertendo vídeo...", "Mantenha esta aba aberta se possível.", 10);
+          await ff.run.apply(ff, args);
 
-          // 5. Apagar o arquivo de entrada ANTES de ler a saída para economizar RAM
-          try {
-            ff.FS("unlink", inputName);
-          } catch (_) {
-            // Ignora se já tiver sido removido
-          }
+          /* 4. Limpa entrada antes de ler a saída */
+          try { ff.FS("unlink", inputName); } catch (_) {}
 
-          // 6. Ler saída, criar Blob e apagar imediatamente do FS virtual
-          setStatus("loading", "Finalizando arquivo MP4...", "Preparando download...", 100);
-          let outputData = ff.FS("readFile", outputName);
-          const mp4Blob = new Blob([outputData.buffer], { type: "video/mp4" });
-          outputData = null;
+          const outputData = ff.FS("readFile", outputName);
+          const blob = new Blob([outputData.buffer], { type: "video/mp4" });
 
-          try {
-            ff.FS("unlink", outputName);
-          } catch (_) {
-            // Ignora se já tiver sido removido
-          }
+          /* 5. Limpa saída logo após criar o Blob */
+          try { ff.FS("unlink", outputName); } catch (_) {}
 
-          // 7. Exibir preview e link de download
-          currentObjectUrl = URL.createObjectURL(mp4Blob);
+          currentObjectUrl = URL.createObjectURL(blob);
           downloadLink.href = currentObjectUrl;
           downloadLink.download = baseName + "_convertido.mp4";
           videoPreview.src = currentObjectUrl;
@@ -935,30 +972,25 @@
           setStatus(
             "success",
             "Conversão concluída!",
-            "Tamanho final: " + formatBytes(mp4Blob.size) + " • Pronto para baixar.",
+            "Tamanho final: " + formatBytes(blob.size) + " • Pronto para baixar.",
             100
           );
         } catch (err) {
-          // Libera memória encerrando o motor em caso de falha
           if (ffmpeg) {
-            try {
-              ffmpeg.exit();
-            } catch (_) {
-              // Ignora erro ao encerrar
-            }
+            try { ffmpeg.exit(); } catch (_) {}
             ffmpeg = null;
           }
-          const realMessage = err && err.message ? err.message : String(err);
-          setStatus("error", "Erro na conversão", realMessage);
+          const message = err && err.message ? err.message : String(err);
+          setStatus("error", "Erro na conversão", message);
         } finally {
           isConverting = false;
           convertBtn.disabled = !selectedFile;
           clearFileBtn.disabled = false;
-          crfSelect.disabled = false;
-          aspectSelect.disabled = false;
+          releaseWakeLock();
         }
       });
     })();
   </script>
 </body>
 </html>
+```
