@@ -1,1093 +1,390 @@
-```html
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Conversor AV1 / AVI → MP4</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10151f">
+  <title>AVI → MP4 | Conversor</title>
   <style>
-    /* =========================================================
-       VARIÁVEIS DE TEMA ROSA (CLARO E ESCURO AUTOMÁTICO)
-       ========================================================= */
-    :root {
-      --bg-gradient: linear-gradient(135deg, #fff1f5 0%, #ffe4ec 50%, #fce7f3 100%);
-      --card-bg: rgba(255, 255, 255, 0.95);
-      --surface-bg: #fff5f8;
-      --surface-hover: #ffe4ee;
-      --text-main: #3b0d22;
-      --text-muted: #7c4d63;
-      --border-color: #f9c2d6;
-      --accent: #e11d74;
-      --accent-hover: #be125c;
-      --accent-soft: rgba(225, 29, 116, 0.12);
-      --accent-gradient: linear-gradient(135deg, #ec4899 0%, #db2777 50%, #be185d 100%);
-      --success-bg: #fdf2f8;
-      --success-text: #9d174d;
-      --success-border: #f472b6;
-      --error-bg: #fff1f2;
-      --error-text: #9f1239;
-      --error-border: #fb7185;
-      --warning-bg: #fff7ed;
-      --warning-text: #9a3412;
-      --warning-border: #fdba74;
-      --shadow: 0 20px 40px -15px rgba(219, 39, 119, 0.18), 0 0 0 1px rgba(244, 114, 182, 0.25);
-      --radius-lg: 24px;
-      --radius-md: 16px;
-      --radius-sm: 12px;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg-gradient: linear-gradient(135deg, #1b0a14 0%, #2a0f1f 50%, #190913 100%);
-        --card-bg: rgba(42, 17, 32, 0.95);
-        --surface-bg: #361528;
-        --surface-hover: #471c35;
-        --text-main: #fdf2f8;
-        --text-muted: #e2b4ca;
-        --border-color: #6b294d;
-        --accent: #f472b6;
-        --accent-hover: #f9a8d4;
-        --accent-soft: rgba(244, 114, 182, 0.18);
-        --accent-gradient: linear-gradient(135deg, #f472b6 0%, #ec4899 50%, #db2777 100%);
-        --success-bg: rgba(219, 39, 119, 0.2);
-        --success-text: #fbcfe8;
-        --success-border: #ec4899;
-        --error-bg: rgba(159, 18, 57, 0.3);
-        --error-text: #fecdd3;
-        --error-border: #fb7185;
-        --warning-bg: rgba(154, 52, 18, 0.25);
-        --warning-text: #fed7aa;
-        --warning-border: #fb923c;
-        --shadow: 0 24px 50px -15px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(244, 114, 182, 0.2);
-      }
-    }
-
-    /* =========================================================
-       RESET E BASE
-       ========================================================= */
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Helvetica, Arial, sans-serif;
-      background: var(--bg-gradient);
-      color: var(--text-main);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      line-height: 1.5;
-    }
-
-    /* =========================================================
-       CONTAINER PRINCIPAL
-       ========================================================= */
-    .app-container {
-      width: 100%;
-      max-width: 540px;
-      background: var(--card-bg);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow);
-      padding: 24px;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      transition: transform 0.2s ease;
-    }
-
-    /* Cabeçalho */
-    .header {
-      text-align: center;
-      margin-bottom: 22px;
-    }
-
-    .logo-badge {
-      width: 60px;
-      height: 60px;
-      margin: 0 auto 12px;
-      border-radius: 20px;
-      background: var(--accent-gradient);
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 10px 24px rgba(219, 39, 119, 0.35);
-    }
-
-    .header h1 {
-      font-size: 1.5rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin-bottom: 4px;
-    }
-
-    .header p {
-      font-size: 0.9rem;
-      color: var(--text-muted);
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 10px;
-      padding: 5px 12px;
-      font-size: 0.76rem;
-      font-weight: 600;
-      color: var(--accent);
-      background: var(--accent-soft);
-      border-radius: 999px;
-    }
-
-    /* Área de Upload (Drag & Drop + Toque) */
-    .drop-zone {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 28px 18px;
-      border: 2px dashed var(--border-color);
-      border-radius: var(--radius-md);
-      background: var(--surface-bg);
-      cursor: pointer;
-      transition: all 0.2s ease;
-      margin-bottom: 18px;
-    }
-
-    .drop-zone:hover,
-    .drop-zone.dragover {
-      border-color: var(--accent);
-      background: var(--surface-hover);
-      transform: translateY(-1px);
-    }
-
-    .drop-zone input[type="file"] {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0;
-      cursor: pointer;
-      z-index: 2;
-    }
-
-    .upload-icon {
-      width: 44px;
-      height: 44px;
-      color: var(--accent);
-      margin-bottom: 10px;
-    }
-
-    .drop-title {
-      font-size: 0.98rem;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-
-    .drop-subtitle {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    /* Cartão do Arquivo Selecionado */
-    .file-card {
-      display: none;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 14px;
-      background: var(--surface-bg);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-sm);
-      margin-bottom: 18px;
-    }
-
-    .file-card.active {
-      display: flex;
-    }
-
-    .file-icon-box {
-      width: 40px;
-      height: 40px;
-      flex-shrink: 0;
-      border-radius: 10px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .file-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .file-name {
-      font-size: 0.88rem;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .file-meta {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    .btn-clear {
-      width: 34px;
-      height: 34px;
-      flex-shrink: 0;
-      border: none;
-      border-radius: 10px;
-      background: transparent;
-      color: var(--text-muted);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-
-    .btn-clear:hover {
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-
-    /* Opções de Conversão */
-    .options-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 14px;
-      margin-bottom: 20px;
-    }
-
-    .field-group label {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin-bottom: 6px;
-    }
-
-    .select-input {
-      width: 100%;
-      padding: 12px 14px;
-      font-size: 0.9rem;
-      font-family: inherit;
-      color: var(--text-main);
-      background: var(--surface-bg);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-sm);
-      outline: none;
-      appearance: none;
-      -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23e11d74' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 12px center;
-      background-size: 16px;
-      padding-right: 38px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .select-input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-
-    /* Botão Principal */
-    .btn-primary {
-      width: 100%;
-      padding: 14px 20px;
-      font-size: 1rem;
-      font-weight: 700;
-      font-family: inherit;
-      color: #ffffff;
-      background: var(--accent-gradient);
-      border: none;
-      border-radius: var(--radius-sm);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      box-shadow: 0 10px 22px -6px rgba(219, 39, 119, 0.55);
-      transition: transform 0.15s ease, opacity 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: 0 14px 26px -6px rgba(219, 39, 119, 0.65);
-    }
-
-    .btn-primary:active:not(:disabled) {
-      transform: translateY(0);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-      box-shadow: none;
-    }
-
-    /* Área de Status e Progresso */
-    .status-box {
-      display: none;
-      margin-top: 18px;
-      padding: 14px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-color);
-      background: var(--surface-bg);
-    }
-
-    .status-box.active {
-      display: block;
-    }
-
-    .status-box.error {
-      background: var(--error-bg);
-      border-color: var(--error-border);
-      color: var(--error-text);
-    }
-
-    .status-box.success {
-      background: var(--success-bg);
-      border-color: var(--success-border);
-      color: var(--success-text);
-    }
-
-    .status-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.88rem;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-
-    .status-detail {
-      font-size: 0.8rem;
-      word-break: break-word;
-      opacity: 0.92;
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 12px;
-      margin-top: 10px;
-      background: var(--accent-soft);
-      border-radius: 999px;
-      overflow: hidden;
-      display: none;
-    }
-
-    .progress-track.active {
-      display: block;
-    }
-
-    .progress-bar {
-      width: 0%;
-      height: 100%;
-      background: linear-gradient(90deg, #ec4899, #f472b6, #db2777);
-      background-size: 200% 100%;
-      border-radius: 999px;
-      transition: width 0.25s ease;
-      animation: shimmer 1.6s linear infinite;
-    }
-
-    .progress-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 6px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--accent);
-    }
-
-    @keyframes shimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
-    }
-
-    /* Área de Download */
-    .download-area {
-      display: none;
-      margin-top: 14px;
-    }
-
-    .download-area.active {
-      display: block;
-    }
-
-    .btn-download {
-      width: 100%;
-      padding: 13px 18px;
-      font-size: 0.96rem;
-      font-weight: 700;
-      text-decoration: none;
-      color: #ffffff;
-      background: linear-gradient(135deg, #db2777 0%, #9d174d 100%);
-      border-radius: var(--radius-sm);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      box-shadow: 0 8px 18px -6px rgba(157, 23, 77, 0.5);
-    }
-
-    .video-preview {
-      width: 100%;
-      margin-top: 12px;
-      border-radius: var(--radius-sm);
-      background: #000000;
-      max-height: 240px;
-    }
-
-    /* Rodapé / Aviso de Compatibilidade */
-    .footer-note {
-      margin-top: 20px;
-      padding: 12px 14px;
-      border-radius: var(--radius-sm);
-      background: var(--warning-bg);
-      border: 1px solid var(--warning-border);
-      color: var(--warning-text);
-      font-size: 0.78rem;
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-    }
-
-    .footer-note svg {
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    /* Animação de carregamento */
-    .spinner {
-      animation: spin 0.9s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    /* Responsividade desktop */
-    @media (min-width: 600px) {
-      .app-container {
-        padding: 32px;
-      }
-      .options-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
+    :root{color-scheme:dark;--bg:#0b0f16;--panel:#141b27;--panel2:#1a2433;--line:#2a3546;--text:#f4f7fb;--muted:#9aa8bb;--accent:#8b9cff;--accent2:#b6c0ff;--good:#71d6a0;--warn:#ffc777;--bad:#ff8585}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#263554 0,#101725 36%,var(--bg) 72%);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);padding:24px 14px calc(28px + env(safe-area-inset-bottom))}
+    .app{width:min(100%,680px);margin:0 auto}
+    header{display:flex;align-items:center;gap:13px;margin:8px 2px 22px}
+    .logo{width:46px;height:46px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#aab6ff,#6879db);color:#11182b;font-weight:900;font-size:17px;box-shadow:0 8px 24px #7485e533}
+    h1{font-size:20px;line-height:1.2;margin:0;font-weight:800;letter-spacing:-.4px}header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+    .card{background:linear-gradient(180deg,#171f2d,#121925);border:1px solid var(--line);border-radius:22px;padding:19px;margin:13px 0;box-shadow:0 14px 34px #0003}
+    .drop{border:1.5px dashed #52617a;border-radius:17px;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px 16px;background:#111a28;transition:.2s}
+    .drop.drag{border-color:var(--accent);background:#202b42}
+    .file-icon{width:52px;height:52px;border-radius:16px;background:#28354d;display:grid;place-items:center;font-size:25px;margin-bottom:11px}
+    .drop strong{font-size:16px}.drop small{display:block;color:var(--muted);margin-top:5px}
+    button,.file-label{font:inherit;border:0;cursor:pointer;touch-action:manipulation}
+    .primary{background:linear-gradient(135deg,#aab6ff,#7d8df0);color:#11182a;font-weight:800;border-radius:13px;padding:12px 19px;box-shadow:0 7px 20px #8192ff2e}
+    .primary:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
+    .secondary{background:#263247;color:#e7ecfa;border:1px solid #3a4860;border-radius:12px;padding:10px 15px;font-weight:650}
+    .linkbtn{background:transparent;color:var(--accent2);padding:8px;text-decoration:underline;text-underline-offset:3px}
+    input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+    .file-info{display:none;align-items:center;gap:12px;margin-top:14px;background:#1a2535;border:1px solid #34435a;border-radius:13px;padding:12px}
+    .file-info.show{display:flex}.file-badge{font-size:12px;font-weight:850;background:#33415d;color:#dfe5ff;padding:7px 9px;border-radius:9px}
+    .file-meta{min-width:0;flex:1}.file-meta b{display:block;overflow-wrap:anywhere}.file-meta span{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+    .section-title{font-size:14px;font-weight:800;margin:0 0 13px;letter-spacing:.2px}
+    .field{margin:13px 0 0}.field label{display:block;color:#d8e0ed;font-size:13px;font-weight:700;margin-bottom:7px}
+    select{width:100%;appearance:none;background:#101824;border:1px solid #35445b;color:var(--text);border-radius:12px;padding:12px 38px 12px 12px;font:inherit;min-height:46px;background-image:linear-gradient(45deg,transparent 50%,#aab6c8 50%),linear-gradient(135deg,#aab6c8 50%,transparent 50%);background-position:calc(100% - 18px) 20px,calc(100% - 13px) 20px;background-size:5px 5px;background-repeat:no-repeat}
+    .hint{color:var(--muted);font-size:12px;margin:7px 1px 0}
+    .quality-row{display:flex;align-items:center;justify-content:space-between;gap:14px}.quality-row select{max-width:245px}
+    .convert-row{display:flex;gap:10px;align-items:center;margin-top:17px}.convert-row .primary{flex:1;min-height:49px}
+    .progress-card{display:none}.progress-card.show{display:block}
+    .progress-top{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:11px}.percent{font-size:30px;font-weight:850;letter-spacing:-1px;font-variant-numeric:tabular-nums}.status{color:var(--muted);font-size:12px;text-align:right}
+    .track{height:11px;background:#29364a;border-radius:99px;overflow:hidden}.bar{height:100%;width:0;background:linear-gradient(90deg,#7f91f2,#aab6ff);border-radius:99px;transition:width .18s ease}
+    .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}.metric{background:#1a2535;border:1px solid #2d3b50;border-radius:12px;padding:10px}.metric small{color:var(--muted);display:block;font-size:11px}.metric b{font-size:14px;display:block;margin-top:3px;font-variant-numeric:tabular-nums}
+    .message{font-size:13px;color:var(--muted);margin:13px 0 0;overflow-wrap:anywhere}.message.good{color:var(--good)}.message.warn{color:var(--warn)}.message.bad{color:var(--bad)}
+    .result{display:none;margin-top:14px;padding:14px;background:#12251f;border:1px solid #2d624b;border-radius:14px}.result.show{display:block}.result strong{color:var(--good)}.result p{margin:5px 0 12px;color:#c2d6cb;font-size:13px}
+    .actions{display:flex;gap:9px;flex-wrap:wrap}.actions button{flex:1;min-width:125px}
+    .notice{font-size:12px;color:var(--muted);line-height:1.55;padding:0 4px;margin:13px 2px}.notice b{color:#dce4f2}
+    .footer{text-align:center;color:#66758c;font-size:11px;margin:19px 0 0}
+    .spinner{display:inline-block;width:13px;height:13px;border:2px solid #586782;border-top-color:#c1caff;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:6px}@keyframes spin{to{transform:rotate(360deg)}}
+    @media(max-width:430px){body{padding-left:11px;padding-right:11px}.card{padding:15px;border-radius:18px}.metrics{gap:6px}.metric{padding:9px 7px}.metric b{font-size:12px}.quality-row{align-items:flex-start;flex-direction:column}.quality-row select{max-width:none}.convert-row{flex-direction:column}.convert-row>*{width:100%}}
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
+<main class="app">
+  <header>
+    <div class="logo">AVI</div>
+    <div><h1>Conversor AVI para MP4</h1><p>Conversão local no navegador · seus vídeos não são enviados</p></div>
+  </header>
 
-  <main class="app-container">
-    <!-- Cabeçalho -->
-    <header class="header">
-      <div class="logo-badge" aria-hidden="true">
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="2" width="20" height="20" rx="4" ry="4"></rect>
-          <polygon points="10 8 16 12 10 16 10 8" fill="currentColor"></polygon>
-        </svg>
-      </div>
-      <h1>Conversor AV1 &amp; AVI → MP4</h1>
-      <p>Transforme seus vídeos para H.264/AAC compatíveis com iPhone e Android.</p>
-      <div class="pill">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-        </svg>
-        100% local no navegador • Privacidade total
-      </div>
-    </header>
-
-    <!-- Área de Upload -->
-    <div class="drop-zone" id="dropZone">
-      <input
-        type="file"
-        id="fileInput"
-        accept="video/*,.avi,.AVI,.mkv,.webm,.av1,.mp4"
-      >
-      <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-        <polyline points="17 8 12 3 7 8"></polyline>
-        <line x1="12" y1="3" x2="12" y2="15"></line>
-      </svg>
-      <span class="drop-title">Toque aqui ou arraste seu vídeo</span>
-      <span class="drop-subtitle">Suporta .AVI, .AV1, .MP4, .MKV e .WebM</span>
+  <section class="card">
+    <div class="drop" id="dropZone">
+      <div class="file-icon">▣</div>
+      <strong>Escolha um vídeo AVI</strong>
+      <small>Toque no botão ou arraste o arquivo para cá</small>
+      <label class="primary" for="fileInput" style="margin-top:15px">Selecionar vídeo</label>
+      <input id="fileInput" type="file" accept=".avi,video/x-msvideo,video/avi,application/octet-stream">
     </div>
-
-    <!-- Cartão do Arquivo Selecionado -->
-    <div class="file-card" id="fileCard">
-      <div class="file-icon-box" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="23 7 16 12 23 17 23 7"></polygon>
-          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-        </svg>
-      </div>
-      <div class="file-info">
-        <div class="file-name" id="fileName">arquivo.avi</div>
-        <div class="file-meta" id="fileMeta">0 MB</div>
-      </div>
-      <button type="button" class="btn-clear" id="clearFileBtn" title="Remover vídeo" aria-label="Remover vídeo">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
+    <div class="file-info" id="fileInfo">
+      <div class="file-badge">AVI</div>
+      <div class="file-meta"><b id="fileName">video.avi</b><span id="fileDetails">—</span></div>
+      <button class="linkbtn" id="removeFile" type="button">Remover</button>
     </div>
+  </section>
 
-    <!-- Opções de Qualidade e Proporção -->
-    <section class="options-grid">
-      <div class="field-group">
-        <label for="crfSelect">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg>
-          Qualidade (CRF)
-        </label>
-        <select id="crfSelect" class="select-input">
-          <option value="18" selected>CRF 18 (Visualmente sem perdas)</option>
-          <option value="20">CRF 20 (Alta qualidade / equilibrado)</option>
-          <option value="23">CRF 23 (Menor tamanho de arquivo)</option>
+  <section class="card">
+    <h2 class="section-title">Configurações de saída</h2>
+    <div class="field">
+      <label for="aspect">Proporção do vídeo</label>
+      <select id="aspect">
+        <option value="original">Manter proporção e resolução original</option>
+        <option value="crop">4:3 — cortar o excesso (sem barras)</option>
+        <option value="pad">4:3 — preservar imagem com barras pretas</option>
+        <option value="stretch">4:3 — esticar a imagem</option>
+      </select>
+      <p class="hint" id="aspectHint">Mantém as dimensões originais, sem redimensionar.</p>
+    </div>
+    <div class="field">
+      <div class="quality-row">
+        <div><label for="quality">Qualidade ao recodificar</label><p class="hint" style="margin-top:-4px">Só usada quando for necessário recodificar ou aplicar 4:3.</p></div>
+        <select id="quality" aria-label="Qualidade">
+          <option value="18">Muito alta (recomendado)</option>
+          <option value="16">Máxima (arquivo maior)</option>
+          <option value="21">Alta (arquivo menor)</option>
         </select>
       </div>
+    </div>
+    <div class="convert-row">
+      <button class="primary" id="convertBtn" type="button" disabled>Converter para MP4</button>
+      <button class="secondary" id="cancelBtn" type="button" disabled>Cancelar</button>
+    </div>
+    <p class="message" id="mainMessage">Selecione um arquivo AVI para começar.</p>
+  </section>
 
-      <div class="field-group">
-        <label for="aspectSelect">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-            <path d="M8 2v4M16 2v4M2 10h20"></path>
-          </svg>
-          Proporção da Tela
-        </label>
-        <select id="aspectSelect" class="select-input">
-          <option value="original" selected>Manter original</option>
-          <option value="stretch43">4:3 (esticado/redimensionado)</option>
-          <option value="pad43">4:3 (com barras pretas)</option>
-        </select>
-      </div>
-    </section>
+  <section class="card progress-card" id="progressCard" aria-live="polite">
+    <div class="progress-top"><div><div class="percent" id="percent">0%</div><div class="status" id="phase">Aguardando</div></div><div class="status" id="statusRight">Preparando</div></div>
+    <div class="track"><div class="bar" id="progressBar"></div></div>
+    <div class="metrics">
+      <div class="metric"><small>Tempo decorrido</small><b id="elapsed">00:00</b></div>
+      <div class="metric"><small>Tempo restante</small><b id="remaining">Calculando…</b></div>
+      <div class="metric"><small>Velocidade</small><b id="speed">—</b></div>
+    </div>
+    <div class="result" id="resultBox">
+      <strong>✓ Conversão concluída</strong>
+      <p id="resultInfo">Seu MP4 está pronto.</p>
+      <div class="actions"><button class="primary" id="saveBtn" type="button">Salvar MP4</button><button class="secondary" id="againBtn" type="button">Converter outro</button></div>
+      <p class="hint">No iPhone, use a folha de compartilhamento e escolha “Salvar em Arquivos”, caso apareça.</p>
+    </div>
+  </section>
 
-    <!-- Botão Converter -->
-    <button type="button" class="btn-primary" id="convertBtn" disabled>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="23 4 23 10 17 10"></polyline>
-        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-      </svg>
-      <span>Converter para MP4</span>
-    </button>
+  <p class="notice"><b>Sobre desempenho:</b> o conversor usa FFmpeg em WebAssembly e processa o vídeo no aparelho. Primeiro tenta copiar os fluxos sem recodificar (rápido e sem perda); se isso não funcionar, converte para H.264 + AAC. Navegadores ainda precisam de memória para processar o arquivo: nenhum HTML consegue ignorar o limite físico de RAM. Vídeos muito grandes podem exceder o limite do Safari/iPhone.</p>
+  <p class="footer">Conversão local · É necessária conexão à internet na primeira abertura para carregar o motor FFmpeg.</p>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    fileInput:$('fileInput'), dropZone:$('dropZone'), fileInfo:$('fileInfo'), fileName:$('fileName'), fileDetails:$('fileDetails'), removeFile:$('removeFile'),
+    aspect:$('aspect'), aspectHint:$('aspectHint'), quality:$('quality'), convertBtn:$('convertBtn'), cancelBtn:$('cancelBtn'), mainMessage:$('mainMessage'),
+    progressCard:$('progressCard'), percent:$('percent'), phase:$('phase'), statusRight:$('statusRight'), progressBar:$('progressBar'), elapsed:$('elapsed'), remaining:$('remaining'), speed:$('speed'),
+    resultBox:$('resultBox'), resultInfo:$('resultInfo'), saveBtn:$('saveBtn'), againBtn:$('againBtn')
+  };
+  let selectedFile = null;
+  let ffmpeg = null;
+  let isBusy = false;
+  let cancelRequested = false;
+  let outputBlob = null;
+  let outputUrl = null;
+  let outputName = 'convertido.mp4';
+  let startAt = 0;
+  let lastProgress = 0;
+  let lastProgressAt = 0;
+  let smoothedRate = 0;
+  let durationSeconds = 0;
+  let progressTimer = null;
+  let modeLabel = '';
 
-    <!-- Caixa de Status e Progresso -->
-    <section class="status-box" id="statusBox" aria-live="polite">
-      <div class="status-header" id="statusHeader">
-        <svg id="statusIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></svg>
-        <span id="statusTitle">Preparando...</span>
-      </div>
-      <div class="status-detail" id="statusDetail"></div>
-      <div class="progress-track" id="progressTrack">
-        <div class="progress-bar" id="progressBar"></div>
-      </div>
-      <div class="progress-meta" id="progressMeta" style="display: none;">
-        <span id="progressLabel">Aguardando...</span>
-        <span id="progressPercent">0%</span>
-      </div>
-    </section>
+  const formatBytes = (bytes) => {
+    if (!Number.isFinite(bytes)) return '—';
+    const units = ['B','KB','MB','GB']; let n = bytes, i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return `${n.toFixed(i ? 1 : 0)} ${units[i]}`;
+  };
+  const formatTime = (seconds) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return '—';
+    seconds = Math.floor(seconds);
+    const h = Math.floor(seconds/3600), m = Math.floor((seconds%3600)/60), s = seconds%60;
+    return h ? `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  };
+  const setMessage = (text, kind='') => { els.mainMessage.textContent = text; els.mainMessage.className = `message ${kind}`; };
+  const setPhase = (text, right='') => { els.phase.textContent = text; els.statusRight.textContent = right; };
+  const setPercent = (value) => {
+    const p = Math.max(0, Math.min(100, value));
+    els.percent.textContent = `${Math.floor(p)}%`;
+    els.progressBar.style.width = `${p}%`;
+  };
+  const updateElapsed = () => {
+    if (!startAt) return;
+    const elapsed = (Date.now() - startAt) / 1000;
+    els.elapsed.textContent = formatTime(elapsed);
+    if (lastProgress > 0.01 && lastProgress < 0.995 && smoothedRate > 0) {
+      const remaining = (1 - lastProgress) / smoothedRate;
+      els.remaining.textContent = `~${formatTime(remaining)}`;
+    } else if (lastProgress >= 0.995) els.remaining.textContent = 'Finalizando…';
+    else els.remaining.textContent = 'Calculando…';
+  };
+  const updateProgress = (ratio) => {
+    if (!Number.isFinite(ratio)) return;
+    // Alguns builds podem emitir uma razão fora da faixa; limitar evita saltos visuais.
+    ratio = Math.max(0, Math.min(0.999, ratio));
+    const now = Date.now();
+    if (ratio > lastProgress && lastProgressAt) {
+      const instantRate = (ratio - lastProgress) / Math.max(.1, (now-lastProgressAt)/1000);
+      smoothedRate = smoothedRate ? smoothedRate*.72 + instantRate*.28 : instantRate;
+    }
+    if (ratio >= lastProgress) { lastProgress = ratio; lastProgressAt = now; }
+    setPercent(ratio * 100);
+    if (smoothedRate > 0) els.speed.textContent = `${(smoothedRate * 100).toFixed(1)}%/s`;
+    updateElapsed();
+  };
+  const cleanupOutput = () => {
+    if (outputUrl) URL.revokeObjectURL(outputUrl);
+    outputUrl = null; outputBlob = null;
+  };
+  const resetProgress = () => {
+    lastProgress = 0; lastProgressAt = 0; smoothedRate = 0;
+    setPercent(0); els.elapsed.textContent = '00:00'; els.remaining.textContent = 'Calculando…'; els.speed.textContent = '—';
+  };
+  const safeUnlink = (name) => { if (!ffmpeg) return; try { ffmpeg.FS('unlink', name); } catch (_) {} };
+  const setBusy = (busy) => {
+    isBusy = busy;
+    els.convertBtn.disabled = busy || !selectedFile;
+    els.cancelBtn.disabled = !busy;
+    els.fileInput.disabled = busy;
+    els.removeFile.disabled = busy;
+    els.aspect.disabled = busy;
+    els.quality.disabled = busy;
+  };
+  const chooseFile = (file) => {
+    if (!file) return;
+    if (!/\.avi$/i.test(file.name) && file.type !== 'video/x-msvideo') {
+      setMessage('Selecione um arquivo com extensão .avi.', 'bad'); return;
+    }
+    selectedFile = file;
+    cleanupOutput();
+    els.fileInfo.classList.add('show');
+    els.fileName.textContent = file.name;
+    els.fileDetails.textContent = `${formatBytes(file.size)} · AVI`;
+    els.convertBtn.disabled = false;
+    els.progressCard.classList.remove('show');
+    els.resultBox.classList.remove('show');
+    setMessage('Arquivo selecionado. Configure a proporção e inicie a conversão.','good');
+  };
+  els.fileInput.addEventListener('change', e => chooseFile(e.target.files && e.target.files[0]));
+  els.removeFile.addEventListener('click', () => {
+    if (isBusy) return;
+    selectedFile = null; els.fileInput.value = ''; els.fileInfo.classList.remove('show'); els.convertBtn.disabled = true;
+    cleanupOutput(); setMessage('Selecione um arquivo AVI para começar.');
+  });
+  ['dragenter','dragover'].forEach(type => els.dropZone.addEventListener(type, e => { e.preventDefault(); els.dropZone.classList.add('drag'); }));
+  ['dragleave','drop'].forEach(type => els.dropZone.addEventListener(type, e => { e.preventDefault(); els.dropZone.classList.remove('drag'); }));
+  els.dropZone.addEventListener('drop', e => { if (!isBusy && e.dataTransfer.files.length) chooseFile(e.dataTransfer.files[0]); });
+  els.aspect.addEventListener('change', () => {
+    const hints = {
+      original:'Mantém as dimensões originais, sem redimensionar.',
+      crop:'Corta o centro da imagem para obter 4:3; nenhuma barra é adicionada.',
+      pad:'Preserva a imagem inteira e adiciona barras pretas para formar um quadro 4:3.',
+      stretch:'Preenche o quadro 4:3 esticando a imagem; pode deformar pessoas e objetos.'
+    };
+    els.aspectHint.textContent = hints[els.aspect.value];
+  });
 
-    <!-- Resultado e Download -->
-    <section class="download-area" id="downloadArea">
-      <a id="downloadLink" class="btn-download" download="video_convertido.mp4">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        Baixar MP4 Convertido
-      </a>
-      <video id="videoPreview" class="video-preview" controls playsinline></video>
-    </section>
+  async function loadEngine() {
+    if (ffmpeg && ffmpeg.isLoaded()) return;
+    if (!window.FFmpeg || !window.FFmpeg.createFFmpeg) throw new Error('Não foi possível carregar a biblioteca FFmpeg. Verifique sua conexão e recarregue a página.');
+    setPhase('Carregando motor de conversão','Download inicial');
+    setMessage('Baixando o motor FFmpeg (aproximadamente 25–35 MB na primeira vez)…');
+    ffmpeg = window.FFmpeg.createFFmpeg({
+      log: true,
+      corePath: 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js',
+      progress: ({ ratio }) => updateProgress(ratio)
+    });
+    await ffmpeg.load();
+  }
 
-    <!-- Aviso para iOS/Android -->
-    <footer class="footer-note">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="10"></circle>
-        <line x1="12" y1="8" x2="12" y2="12"></line>
-        <line x1="12" y1="16" x2="12.01" y2="16"></line>
-      </svg>
-      <div>
-        <strong>Dica para iPhone e Android:</strong> Se o visualizador rápido do app <em>Arquivos</em> bloquear o WebAssembly ou fechar por falta de memória, abra este arquivo diretamente pelo <strong>Safari</strong> ou <strong>Chrome</strong> (ou hospede em um link HTTPS, como GitHub Pages).
-      </div>
-    </footer>
-  </main>
-
-  <script>
-    (function () {
-      "use strict";
-
-      /* =========================================================
-         ELEMENTOS DA INTERFACE
-         ========================================================= */
-      const dropZone = document.getElementById("dropZone");
-      const fileInput = document.getElementById("fileInput");
-      const fileCard = document.getElementById("fileCard");
-      const fileNameEl = document.getElementById("fileName");
-      const fileMetaEl = document.getElementById("fileMeta");
-      const clearFileBtn = document.getElementById("clearFileBtn");
-      const crfSelect = document.getElementById("crfSelect");
-      const aspectSelect = document.getElementById("aspectSelect");
-      const convertBtn = document.getElementById("convertBtn");
-
-      const statusBox = document.getElementById("statusBox");
-      const statusIcon = document.getElementById("statusIcon");
-      const statusTitle = document.getElementById("statusTitle");
-      const statusDetail = document.getElementById("statusDetail");
-      const progressTrack = document.getElementById("progressTrack");
-      const progressBar = document.getElementById("progressBar");
-      const progressMeta = document.getElementById("progressMeta");
-      const progressLabel = document.getElementById("progressLabel");
-      const progressPercentEl = document.getElementById("progressPercent");
-
-      const downloadArea = document.getElementById("downloadArea");
-      const downloadLink = document.getElementById("downloadLink");
-      const videoPreview = document.getElementById("videoPreview");
-
-      /* =========================================================
-         ESTADO GLOBAL
-         ========================================================= */
-      let selectedFile = null;
-      let ffmpeg = null;
-      let currentObjectUrl = null;
-      let isConverting = false;
-      let wakeLock = null;
-      let totalDurationSec = 0;
-      let conversionStartTime = 0;
-      let heartbeatTimer = null;
-      let lastReportedPct = 0;
-      let lastTimeInfo = "";
-
-      /* CDNs com fallback automático para script e core single-thread */
-      const SCRIPT_CDNS = [
-        "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js",
-        "https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js",
-        "https://cdnjs.cloudflare.com/ajax/libs/ffmpeg/0.11.6/ffmpeg.min.js"
-      ];
-
-      const CORE_CDNS = [
-        "https://cdn.jsdelivr.net/npm/@ffmpeg/core-st@0.11.1/dist/ffmpeg-core.js",
-        "https://unpkg.com/@ffmpeg/core-st@0.11.1/dist/ffmpeg-core.js"
-      ];
-
-      /* =========================================================
-         FUNÇÕES AUXILIARES DE UI
-         ========================================================= */
-      function formatBytes(bytes) {
-        if (!bytes || bytes === 0) return "0 B";
-        const units = ["B", "KB", "MB", "GB"];
-        const i = Math.floor(Math.log(bytes) / Math.log(1024));
-        return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2) + " " + units[i];
+  function getFilter() {
+    switch (els.aspect.value) {
+      case 'crop': return "crop=w='trunc(min(iw,ih*4/3)/2)*2':h='trunc(min(ih,iw*3/4)/2)*2':x='(iw-ow)/2':y='(ih-oh)/2'";
+      case 'pad': return "pad=w='ceil(max(iw,ih*4/3)/2)*2':h='ceil(max(ih,iw*3/4)/2)*2':x='(ow-iw)/2':y='(oh-ih)/2':color=black";
+      case 'stretch': return "scale=w='ceil(max(iw,ih*4/3)/2)*2':h='ceil(max(ih,iw*3/4)/2)*2'";
+      default: return null;
+    }
+  }
+  function bindLogs() {
+    let durationFound = false;
+    ffmpeg.setLogger(({ message }) => {
+      if (!durationFound) {
+        const match = message.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+        if (match) { durationSeconds = (+match[1])*3600 + (+match[2])*60 + (+match[3]); durationFound = true; }
       }
-
-      function setStatus(type, title, detail, progressPercent) {
-        statusBox.className = "status-box active" + (type === "error" ? " error" : type === "success" ? " success" : "");
-        statusTitle.textContent = title;
-        statusDetail.textContent = detail || "";
-
-        if (type === "loading") {
-          statusIcon.setAttribute("class", "spinner");
-          statusIcon.innerHTML = '<path d="M21 12a9 9 0 1 1-6.219-8.56"></path>';
-        } else if (type === "success") {
-          statusIcon.setAttribute("class", "");
-          statusIcon.innerHTML = '<polyline points="20 6 9 17 4 12"></polyline>';
-        } else if (type === "error") {
-          statusIcon.setAttribute("class", "");
-          statusIcon.innerHTML = '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>';
-        } else {
-          statusIcon.setAttribute("class", "");
-          statusIcon.innerHTML = '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>';
-        }
-
-        if (typeof progressPercent === "number") {
-          const pct = Math.max(0, Math.min(100, Math.round(progressPercent)));
-          progressTrack.classList.add("active");
-          progressBar.style.width = pct + "%";
-          progressMeta.style.display = "flex";
-          progressLabel.textContent = pct >= 100 ? "Finalizando..." : "Processando...";
-          progressPercentEl.textContent = pct + "%";
-        } else {
-          progressTrack.classList.remove("active");
-          progressBar.style.width = "0%";
-          progressMeta.style.display = "none";
-        }
+      // Se o evento progress não trouxer razão, usa o tempo de saída reportado pelo FFmpeg.
+      const time = message.match(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/);
+      if (time && durationSeconds > 0) {
+        const current = (+time[1])*3600 + (+time[2])*60 + (+time[3]);
+        updateProgress(current / durationSeconds);
       }
+    });
+  }
 
-      /* Wake Lock: evita que a tela apague durante a conversão */
-      async function requestWakeLock() {
+  async function runRemux() {
+    safeUnlink('saida.mp4');
+    modeLabel = 'Cópia rápida sem recodificação';
+    setPhase(modeLabel,'Tentativa sem perda');
+    resetProgress();
+    await ffmpeg.run('-hide_banner','-i','entrada.avi','-map','0:v:0','-map','0:a?','-map_metadata','0','-c','copy','-movflags','+faststart','saida.mp4');
+    const check = ffmpeg.FS('readFile','saida.mp4');
+    if (!check || !check.length) throw new Error('O arquivo MP4 não foi criado.');
+    return check;
+  }
+  async function runEncode() {
+    safeUnlink('saida.mp4');
+    modeLabel = 'Conversão H.264 + AAC';
+    setPhase(modeLabel,'Recodificando');
+    resetProgress();
+    const args = ['-hide_banner','-i','entrada.avi','-map','0:v:0','-map','0:a?','-map_metadata','0'];
+    const filter = getFilter();
+    if (filter) args.push('-vf',filter);
+    args.push('-c:v','libx264','-preset','ultrafast','-crf',els.quality.value,'-pix_fmt','yuv420p','-threads','2','-c:a','aac','-b:a','192k','-movflags','+faststart','-max_muxing_queue_size','1024','saida.mp4');
+    await ffmpeg.run(...args);
+    const check = ffmpeg.FS('readFile','saida.mp4');
+    if (!check || !check.length) throw new Error('O FFmpeg terminou sem produzir um arquivo MP4.');
+    return check;
+  }
+
+  async function convert() {
+    if (!selectedFile || isBusy) return;
+    cancelRequested = false;
+    cleanupOutput();
+    setBusy(true);
+    els.progressCard.classList.add('show'); els.resultBox.classList.remove('show');
+    startAt = Date.now(); durationSeconds = 0; resetProgress();
+    if (progressTimer) clearInterval(progressTimer);
+    progressTimer = setInterval(updateElapsed,500);
+    try {
+      await loadEngine();
+      if (cancelRequested) throw new Error('Conversão cancelada.');
+      bindLogs();
+      setPhase('Preparando arquivo','Lendo AVI');
+      setMessage('Preparando o vídeo para conversão…');
+      const bytes = new Uint8Array(await selectedFile.arrayBuffer());
+      if (cancelRequested) throw new Error('Conversão cancelada.');
+      safeUnlink('entrada.avi');
+      ffmpeg.FS('writeFile','entrada.avi',bytes);
+      // A duração e os codecs são identificados pelos logs desta tentativa de leitura.
+      try { await ffmpeg.run('-hide_banner','-i','entrada.avi'); } catch (_) { /* -i sem saída termina com código 1, esperado */ }
+      if (cancelRequested) throw new Error('Conversão cancelada.');
+
+      let data;
+      if (els.aspect.value === 'original') {
         try {
-          if ("wakeLock" in navigator) {
-            wakeLock = await navigator.wakeLock.request("screen");
-          }
-        } catch (err) {
-          wakeLock = null;
+          data = await runRemux();
+        } catch (remuxError) {
+          if (cancelRequested) throw new Error('Conversão cancelada.');
+          setMessage('O AVI usa um codec que precisa ser convertido. Mudando automaticamente para H.264…','warn');
+          data = await runEncode();
         }
+      } else {
+        data = await runEncode();
       }
+      if (cancelRequested) throw new Error('Conversão cancelada.');
+      outputBlob = new Blob([data],{type:'video/mp4'});
+      outputName = selectedFile.name.replace(/\.avi$/i,'') + '.mp4';
+      outputUrl = URL.createObjectURL(outputBlob);
+      setPercent(100); lastProgress = 1; els.remaining.textContent = '00:00';
+      setPhase('Concluído','MP4 pronto');
+      els.resultInfo.textContent = `${outputName} · ${formatBytes(outputBlob.size)} · ${modeLabel}`;
+      els.resultBox.classList.add('show');
+      setMessage('Vídeo convertido com sucesso.','good');
+      safeUnlink('saida.mp4'); safeUnlink('entrada.avi');
+    } catch (error) {
+      const msg = error && error.message ? error.message : String(error);
+      setPhase('Não foi possível concluir','Verifique o arquivo');
+      setMessage(msg.includes('cancelada') ? msg : `Erro na conversão: ${msg}`, msg.includes('cancelada') ? 'warn' : 'bad');
+      els.remaining.textContent = '—';
+      safeUnlink('saida.mp4'); safeUnlink('entrada.avi');
+    } finally {
+      if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+      setBusy(false);
+      startAt = 0;
+    }
+  }
 
-      function releaseWakeLock() {
-        if (wakeLock) {
-          wakeLock.release().catch(() => {});
-          wakeLock = null;
-        }
+  els.convertBtn.addEventListener('click', convert);
+  els.cancelBtn.addEventListener('click', () => {
+    if (!isBusy) return;
+    cancelRequested = true;
+    setMessage('Cancelamento solicitado. O FFmpeg vai parar assim que liberar a operação atual.','warn');
+    // Encerra o worker para interromper também uma recodificação longa. Ele será recarregado na próxima conversão.
+    try { if (ffmpeg) ffmpeg.exit(); } catch (_) {}
+    ffmpeg = null;
+  });
+  els.saveBtn.addEventListener('click', async () => {
+    if (!outputBlob || !outputUrl) return;
+    const file = new File([outputBlob],outputName,{type:'video/mp4'});
+    try {
+      if (navigator.canShare && navigator.canShare({files:[file]}) && navigator.share) {
+        await navigator.share({files:[file],title:outputName});
+        return;
       }
-
-      function startHeartbeat() {
-        stopHeartbeat();
-        heartbeatTimer = setInterval(() => {
-          if (!isConverting || document.visibilityState !== "visible") return;
-          if (lastReportedPct >= 15 && lastReportedPct < 99) {
-            updateConversionProgress(lastReportedPct, lastTimeInfo);
-          }
-        }, 1000);
-      }
-
-      function stopHeartbeat() {
-        if (heartbeatTimer) {
-          clearInterval(heartbeatTimer);
-          heartbeatTimer = null;
-        }
-      }
-
-      document.addEventListener("visibilitychange", () => {
-        if (!isConverting) return;
-        if (document.visibilityState === "visible") {
-          requestWakeLock();
-          /* Força reinício suave da animação CSS ao voltar para a aba */
-          statusIcon.style.animation = "none";
-          void statusIcon.offsetWidth;
-          statusIcon.style.animation = "";
-          if (lastReportedPct >= 15) {
-            updateConversionProgress(lastReportedPct, lastTimeInfo);
-          }
-        }
-      });
-
-      function revokePreviousUrl() {
-        if (currentObjectUrl) {
-          URL.revokeObjectURL(currentObjectUrl);
-          currentObjectUrl = null;
-        }
-        downloadArea.classList.remove("active");
-        videoPreview.removeAttribute("src");
-      }
-
-      function handleSelectedFile(file) {
-        if (!file || isConverting) return;
-        selectedFile = file;
-        fileNameEl.textContent = file.name;
-        fileMetaEl.textContent = formatBytes(file.size) + (file.type ? " • " + file.type : "");
-        fileCard.classList.add("active");
-        convertBtn.disabled = false;
-        revokePreviousUrl();
-        statusBox.className = "status-box";
-      }
-
-      /* =========================================================
-         CARREGAMENTO DINÂMICO DO FFMPEG COM FALLBACK
-         ========================================================= */
-      function loadScript(url) {
-        return new Promise((resolve, reject) => {
-          const existing = document.querySelector('script[src="' + url + '"]');
-          if (existing) {
-            if (window.FFmpeg) return resolve();
-            existing.addEventListener("load", () => resolve(), { once: true });
-            existing.addEventListener("error", () => reject(new Error("Falha ao carregar " + url)), { once: true });
-            return;
-          }
-          const script = document.createElement("script");
-          script.src = url;
-          script.async = true;
-          script.onload = () => resolve();
-          script.onerror = () => reject(new Error("Falha ao carregar " + url));
-          document.head.appendChild(script);
-        });
-      }
-
-      async function ensureFFmpegScript() {
-        if (window.FFmpeg && typeof window.FFmpeg.createFFmpeg === "function") {
-          return window.FFmpeg;
-        }
-        let lastError = null;
-        for (const url of SCRIPT_CDNS) {
-          try {
-            setStatus("loading", "Carregando biblioteca FFmpeg...", "Tentando " + new URL(url).hostname, 3);
-            await loadScript(url);
-            if (window.FFmpeg && typeof window.FFmpeg.createFFmpeg === "function") {
-              return window.FFmpeg;
-            }
-          } catch (err) {
-            lastError = err;
-          }
-        }
-        throw new Error(
-          "Não foi possível carregar o FFmpeg.wasm nos CDNs. Detalhe: " +
-          (lastError ? lastError.message : "erro desconhecido")
-        );
-      }
-
-      function parseTimeToSeconds(timeStr) {
-        const parts = timeStr.split(":");
-        if (parts.length !== 3) return 0;
-        const h = parseFloat(parts[0]) || 0;
-        const m = parseFloat(parts[1]) || 0;
-        const s = parseFloat(parts[2]) || 0;
-        return h * 3600 + m * 60 + s;
-      }
-
-      function formatSeconds(sec) {
-        const total = Math.max(0, Math.floor(sec));
-        const m = Math.floor(total / 60);
-        const s = total % 60;
-        return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
-      }
-
-      function estimateRemainingLabel(pct) {
-        if (!conversionStartTime || pct <= 16 || pct >= 100) return "";
-        const elapsedSec = (performance.now() - conversionStartTime) / 1000;
-        const effectiveProgress = Math.max(1, pct - 15);
-        const totalEstimatedSec = (elapsedSec / effectiveProgress) * 85;
-        const remainingSec = Math.max(0, Math.round(totalEstimatedSec - elapsedSec));
-        if (remainingSec < 1) return " • Quase pronto";
-        return " • Restam ~" + formatSeconds(remainingSec);
-      }
-
-      function updateConversionProgress(pct, timeInfo) {
-        const clampedPct = Math.max(15, Math.min(99, Math.round(pct)));
-        lastReportedPct = clampedPct;
-        if (typeof timeInfo === "string") {
-          lastTimeInfo = timeInfo;
-        }
-        const etaText = estimateRemainingLabel(clampedPct);
-        const baseDetail = lastTimeInfo ? lastTimeInfo + " (" + clampedPct + "%)" : "Progresso: " + clampedPct + "%";
-        setStatus(
-          "loading",
-          "Convertendo vídeo...",
-          baseDetail + etaText,
-          clampedPct
-        );
-      }
-
-      async function loadFFmpegInstance() {
-        if (ffmpeg && ffmpeg.isLoaded()) {
-          return ffmpeg;
-        }
-
-        await ensureFFmpegScript();
-        const { createFFmpeg } = window.FFmpeg;
-
-        let lastError = null;
-        for (const corePath of CORE_CDNS) {
-          try {
-            setStatus("loading", "Iniciando motor WebAssembly...", "Baixando core de " + new URL(corePath).hostname, 8);
-            const instance = createFFmpeg({
-              corePath: corePath,
-              mainName: "main",
-              log: false,
-              logger: ({ message }) => {
-                if (!message || !isConverting) return;
-
-                const durMatch = message.match(/Duration:\s*(\d+:\d+:\d+(?:\.\d+)?)/);
-                if (durMatch) {
-                  totalDurationSec = parseTimeToSeconds(durMatch[1]);
-                }
-
-                const timeMatch = message.match(/time=(\d+:\d+:\d+(?:\.\d+)?)/);
-                if (timeMatch && totalDurationSec > 0) {
-                  const currentSec = parseTimeToSeconds(timeMatch[1]);
-                  const pct = (currentSec / totalDurationSec) * 100;
-                  updateConversionProgress(
-                    pct,
-                    "Tempo: " + formatSeconds(currentSec) + " / " + formatSeconds(totalDurationSec)
-                  );
-                }
-              },
-              progress: ({ ratio }) => {
-                if (typeof ratio === "number" && !Number.isNaN(ratio) && ratio > 0) {
-                  updateConversionProgress(ratio * 100, "");
-                }
-              }
-            });
-            await instance.load();
-            ffmpeg = instance;
-            return ffmpeg;
-          } catch (err) {
-            lastError = err;
-          }
-        }
-
-        throw new Error(
-          "Falha ao carregar o core WebAssembly (@ffmpeg/core-st). Detalhe: " +
-          (lastError ? lastError.message : "erro desconhecido")
-        );
-      }
-
-      /* =========================================================
-         EVENTOS DE SELEÇÃO E DRAG & DROP
-         ========================================================= */
-      fileInput.addEventListener("change", (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file) {
-          handleSelectedFile(file);
-        } else {
-          setStatus("info", "Nenhum arquivo selecionado", "Tente escolher o vídeo novamente pelo app Arquivos ou Galeria.");
-        }
-      });
-
-      clearFileBtn.addEventListener("click", () => {
-        if (isConverting) return;
-        selectedFile = null;
-        fileInput.value = "";
-        fileCard.classList.remove("active");
-        convertBtn.disabled = true;
-        revokePreviousUrl();
-        statusBox.className = "status-box";
-      });
-
-      ["dragenter", "dragover"].forEach((evt) => {
-        dropZone.addEventListener(evt, (e) => {
-          e.preventDefault();
-          dropZone.classList.add("dragover");
-        });
-      });
-
-      ["dragleave", "drop"].forEach((evt) => {
-        dropZone.addEventListener(evt, (e) => {
-          e.preventDefault();
-          dropZone.classList.remove("dragover");
-        });
-      });
-
-      dropZone.addEventListener("drop", (e) => {
-        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (file) handleSelectedFile(file);
-      });
-
-      /* =========================================================
-         CONVERSÃO (BLOCO ÚNICO TRY / CATCH / FINALLY)
-         ========================================================= */
-      convertBtn.addEventListener("click", async () => {
-        if (!selectedFile || isConverting) return;
-
-        isConverting = true;
-        convertBtn.disabled = true;
-        clearFileBtn.disabled = true;
-        totalDurationSec = 0;
-        lastReportedPct = 0;
-        lastTimeInfo = "";
-        revokePreviousUrl();
-        await requestWakeLock();
-        startHeartbeat();
-
-        const extMatch = selectedFile.name.match(/\.[^.]+$/);
-        const inputExt = extMatch ? extMatch[0].toLowerCase() : ".avi";
-        const inputName = "input" + inputExt;
-        const outputName = "output.mp4";
-        const baseName = selectedFile.name.replace(/\.[^.]+$/, "");
-
-        try {
-          /* 1. Carrega o FFmpeg ANTES de ler o vídeo na memória */
-          const ff = await loadFFmpegInstance();
-
-          /* 2. Lê o vídeo via arrayBuffer + Uint8Array e libera referências */
-          setStatus("loading", "Lendo vídeo na memória...", selectedFile.name, 5);
-          let arrayBuf = await selectedFile.arrayBuffer();
-          setStatus("loading", "Preparando vídeo para conversão...", "Gravando no sistema virtual...", 12);
-          let fileData = new Uint8Array(arrayBuf);
-          ff.FS("writeFile", inputName, fileData);
-          fileData = null;
-          arrayBuf = null;
-          setStatus("loading", "Iniciando conversão...", "Analisando o arquivo de vídeo...", 15);
-          const crf = crfSelect.value || "18";
-          const aspect = aspectSelect.value || "original";
-          const args = ["-i", inputName];
-
-          if (aspect === "stretch43") {
-            args.push("-vf", "scale=trunc(ih*4/3/2)*2:trunc(ih/2)*2,setsar=1");
-          } else if (aspect === "pad43") {
-            args.push("-vf", "scale=trunc(ih*4/3/2)*2:trunc(ih/2)*2:force_original_aspect_ratio=decrease,pad=trunc(ih*4/3/2)*2:trunc(ih/2)*2:(ow-iw)/2:(oh-ih)/2,setsar=1");
-          }
-
-          args.push(
-            "-c:v", "libx264",
-            "-preset", "ultrafast",
-            "-tune", "fastdecode",
-            "-crf", crf,
-            "-g", "60",
-            "-keyint_min", "60",
-            "-sc_threshold", "0",
-            "-x264-params", "rc-lookahead=0:sync-lookahead=0:ref=1:bframes=0:aq-mode=0",
-            "-pix_fmt", "yuv420p",
-            "-threads", "1",
-            "-max_muxing_queue_size", "512",
-            "-c:a", "aac",
-            "-b:a", "128k",
-            "-movflags", "+faststart",
-            outputName
-          );
-
-          conversionStartTime = performance.now();
-          setStatus("loading", "Convertendo vídeo...", "Processando quadros... Calculando previsão.", 16);
-          await ff.run.apply(ff, args);
-
-          /* 4. Limpa entrada antes de ler a saída */
-          try { ff.FS("unlink", inputName); } catch (_) {}
-
-          const outputData = ff.FS("readFile", outputName);
-          const blob = new Blob([outputData.buffer], { type: "video/mp4" });
-
-          /* 5. Limpa saída logo após criar o Blob */
-          try { ff.FS("unlink", outputName); } catch (_) {}
-
-          currentObjectUrl = URL.createObjectURL(blob);
-          downloadLink.href = currentObjectUrl;
-          downloadLink.download = baseName + "_convertido.mp4";
-          videoPreview.src = currentObjectUrl;
-          downloadArea.classList.add("active");
-
-          setStatus(
-            "success",
-            "Conversão concluída!",
-            "Tamanho final: " + formatBytes(blob.size) + " • Pronto para baixar.",
-            100
-          );
-        } catch (err) {
-          if (ffmpeg) {
-            try { ffmpeg.exit(); } catch (_) {}
-            ffmpeg = null;
-          }
-          const message = err && err.message ? err.message : String(err);
-          setStatus("error", "Erro na conversão", message);
-        } finally {
-          isConverting = false;
-          stopHeartbeat();
-          convertBtn.disabled = !selectedFile;
-          clearFileBtn.disabled = false;
-          releaseWakeLock();
-        }
-      });
-    })();
-  </script>
+    } catch (error) {
+      if (error && error.name === 'AbortError') return;
+    }
+    const a = document.createElement('a'); a.href = outputUrl; a.download = outputName; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  els.againBtn.addEventListener('click', () => {
+    cleanupOutput(); els.resultBox.classList.remove('show'); els.progressCard.classList.remove('show');
+    setMessage('Selecione as configurações e inicie outra conversão.');
+  });
+})();
+</script>
 </body>
 </html>
-```
