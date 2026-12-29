@@ -675,6 +675,9 @@
       let wakeLock = null;
       let totalDurationSec = 0;
       let conversionStartTime = 0;
+      let heartbeatTimer = null;
+      let lastReportedPct = 0;
+      let lastTimeInfo = "";
 
       /* CDNs com fallback automático para script e core single-thread */
       const SCRIPT_CDNS = [
@@ -749,9 +752,34 @@
         }
       }
 
+      function startHeartbeat() {
+        stopHeartbeat();
+        heartbeatTimer = setInterval(() => {
+          if (!isConverting || document.visibilityState !== "visible") return;
+          if (lastReportedPct >= 15 && lastReportedPct < 99) {
+            updateConversionProgress(lastReportedPct, lastTimeInfo);
+          }
+        }, 1000);
+      }
+
+      function stopHeartbeat() {
+        if (heartbeatTimer) {
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = null;
+        }
+      }
+
       document.addEventListener("visibilitychange", () => {
-        if (isConverting && document.visibilityState === "visible") {
+        if (!isConverting) return;
+        if (document.visibilityState === "visible") {
           requestWakeLock();
+          /* Força reinício suave da animação CSS ao voltar para a aba */
+          statusIcon.style.animation = "none";
+          void statusIcon.offsetWidth;
+          statusIcon.style.animation = "";
+          if (lastReportedPct >= 15) {
+            updateConversionProgress(lastReportedPct, lastTimeInfo);
+          }
         }
       });
 
@@ -811,8 +839,12 @@
 
       function updateConversionProgress(pct, timeInfo) {
         const clampedPct = Math.max(15, Math.min(99, Math.round(pct)));
+        lastReportedPct = clampedPct;
+        if (typeof timeInfo === "string") {
+          lastTimeInfo = timeInfo;
+        }
         const etaText = estimateRemainingLabel(clampedPct);
-        const baseDetail = timeInfo ? timeInfo + " (" + clampedPct + "%)" : "Progresso: " + clampedPct + "%";
+        const baseDetail = lastTimeInfo ? lastTimeInfo + " (" + clampedPct + "%)" : "Progresso: " + clampedPct + "%";
         setStatus(
           "loading",
           "Convertendo vídeo...",
@@ -926,8 +958,11 @@
         convertBtn.disabled = true;
         clearFileBtn.disabled = true;
         totalDurationSec = 0;
+        lastReportedPct = 0;
+        lastTimeInfo = "";
         revokePreviousUrl();
         await requestWakeLock();
+        startHeartbeat();
 
         const extMatch = selectedFile.name.match(/\.[^.]+$/);
         const inputExt = extMatch ? extMatch[0].toLowerCase() : ".avi";
@@ -1010,6 +1045,7 @@
           setStatus("error", "Erro na conversão", message);
         } finally {
           isConverting = false;
+          stopHeartbeat();
           convertBtn.disabled = !selectedFile;
           clearFileBtn.disabled = false;
           releaseWakeLock();
